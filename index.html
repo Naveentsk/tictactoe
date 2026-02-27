@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TIC TAC TOE</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --x-color: #ff3c5a;
+    --o-color: #00d4ff;
+    --line-color: #2a2a3a;
+    --text: #f0f0f0;
+    --dim: #444466;
+    --glow-x: 0 0 20px #ff3c5a88, 0 0 40px #ff3c5a44;
+    --glow-o: 0 0 20px #00d4ff88, 0 0 40px #00d4ff44;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 20% 20%, #ff3c5a18 0%, transparent 60%),
+      radial-gradient(ellipse 50% 40% at 80% 80%, #00d4ff18 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .noise {
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 10vw, 80px);
+    letter-spacing: 0.12em;
+    color: var(--text);
+    text-align: center;
+  }
+  h1 span.x { color: var(--x-color); }
+  h1 span.o { color: var(--o-color); }
+
+  .scoreboard {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--line-color);
+    border-radius: 8px;
+    padding: 12px 24px;
+    text-align: center;
+    min-width: 90px;
+  }
+  .score-card.active-x { border-color: var(--x-color); box-shadow: var(--glow-x); }
+  .score-card.active-o { border-color: var(--o-color); box-shadow: var(--glow-o); }
+
+  .score-label {
+    font-size: 11px;
+    color: var(--dim);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .score-label.x { color: var(--x-color); }
+  .score-label.o { color: var(--o-color); }
+
+  .score-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 36px;
+    line-height: 1;
+  }
+
+  .vs { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--dim); }
+
+  .status {
+    font-size: 13px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--dim);
+    min-height: 20px;
+    transition: all 0.3s;
+  }
+  .status.winner-x { color: var(--x-color); text-shadow: var(--glow-x); }
+  .status.winner-o { color: var(--o-color); text-shadow: var(--glow-o); }
+  .status.draw { color: var(--text); }
+
+  .board {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    background: var(--line-color);
+    border: 1px solid var(--line-color);
+    border-radius: 12px;
+    padding: 6px;
+    box-shadow: 0 0 60px #0008;
+  }
+
+  .cell {
+    width: clamp(90px, 20vw, 120px);
+    height: clamp(90px, 20vw, 120px);
+    background: var(--surface);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(48px, 11vw, 70px);
+    line-height: 1;
+    transition: background 0.15s, transform 0.1s;
+    user-select: none;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cell:not(.taken):hover {
+    background: #1e1e2e;
+    transform: scale(1.04);
+  }
+
+  .cell.taken { cursor: default; }
+
+  .cell .mark {
+    display: inline-block;
+    animation: pop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+  }
+
+  .cell.x-cell .mark { color: var(--x-color); text-shadow: var(--glow-x); }
+  .cell.o-cell .mark { color: var(--o-color); text-shadow: var(--glow-o); }
+
+  .cell.winning { animation: pulse 0.6s ease-in-out 3; }
+
+  @keyframes pop {
+    0% { transform: scale(0) rotate(-15deg); opacity: 0; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+
+  @keyframes pulse {
+    0%, 100% { background: var(--surface); }
+    50% { background: #2a1a20; }
+  }
+  .cell.winning.o-cell { animation: pulse-o 0.6s ease-in-out 3; }
+  @keyframes pulse-o {
+    0%, 100% { background: var(--surface); }
+    50% { background: #0d1e2a; }
+  }
+
+  .btn {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 12px 28px;
+    background: transparent;
+    border: 1px solid var(--dim);
+    color: var(--dim);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn:hover {
+    border-color: var(--text);
+    color: var(--text);
+  }
+  .btn.primary {
+    border-color: var(--x-color);
+    color: var(--x-color);
+  }
+  .btn.primary:hover {
+    background: var(--x-color);
+    color: var(--bg);
+    box-shadow: var(--glow-x);
+  }
+
+  .actions { display: flex; gap: 12px; }
+</style>
+</head>
+<body>
+<div class="noise"></div>
+<div class="container">
+  <h1>TIC<span class="x">X</span>TAC<span class="o">O</span>TOE</h1>
+
+  <div class="scoreboard">
+    <div class="score-card" id="scoreX">
+      <div class="score-label x">Player X</div>
+      <div class="score-num" id="scoreXNum">0</div>
+    </div>
+    <div class="vs">VS</div>
+    <div class="score-card" id="scoreO">
+      <div class="score-label o">Player O</div>
+      <div class="score-num" id="scoreONum">0</div>
+    </div>
+  </div>
+
+  <div class="status" id="status">Player X's Turn</div>
+
+  <div class="board" id="board">
+    <!-- 9 cells injected by JS -->
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="resetBtn">New Game</button>
+    <button class="btn" id="clearScoreBtn">Clear Score</button>
+  </div>
+</div>
+
+<script>
+  const boardEl = document.getElementById('board');
+  const statusEl = document.getElementById('status');
+  const scoreXEl = document.getElementById('scoreXNum');
+  const scoreOEl = document.getElementById('scoreONum');
+  const scoreXCard = document.getElementById('scoreX');
+  const scoreOCard = document.getElementById('scoreO');
+
+  let board = Array(9).fill(null);
+  let current = 'X';
+  let gameOver = false;
+  let scores = { X: 0, O: 0 };
+
+  const wins = [
+    [0,1,2],[3,4,5],[6,7,8],
+    [0,3,6],[1,4,7],[2,5,8],
+    [0,4,8],[2,4,6]
+  ];
+
+  function render() {
+    boardEl.innerHTML = '';
+    board.forEach((val, i) => {
+      const cell = document.createElement('div');
+      cell.className = 'cell' + (val ? ` taken ${val.toLowerCase()}-cell` : '');
+      cell.dataset.i = i;
+      if (val) {
+        const mark = document.createElement('span');
+        mark.className = 'mark';
+        mark.textContent = val;
+        cell.appendChild(mark);
+      }
+      cell.addEventListener('click', handleClick);
+      boardEl.appendChild(cell);
+    });
+
+    // Update score cards active state
+    scoreXCard.className = 'score-card' + (current === 'X' && !gameOver ? ' active-x' : '');
+    scoreOCard.className = 'score-card' + (current === 'O' && !gameOver ? ' active-o' : '');
+  }
+
+  function handleClick(e) {
+    const i = parseInt(e.currentTarget.dataset.i);
+    if (gameOver || board[i]) return;
+
+    board[i] = current;
+    render();
+
+    const winLine = checkWin();
+    if (winLine) {
+      gameOver = true;
+      scores[current]++;
+      scoreXEl.textContent = scores.X;
+      scoreOEl.textContent = scores.O;
+      statusEl.textContent = `Player ${current} Wins! 🎉`;
+      statusEl.className = `status winner-${current.toLowerCase()}`;
+      highlightWin(winLine);
+    } else if (board.every(v => v)) {
+      gameOver = true;
+      statusEl.textContent = "It's a Draw!";
+      statusEl.className = 'status draw';
+    } else {
+      current = current === 'X' ? 'O' : 'X';
+      statusEl.textContent = `Player ${current}'s Turn`;
+      statusEl.className = 'status';
+      render();
+    }
+  }
+
+  function checkWin() {
+    for (const line of wins) {
+      const [a, b, c] = line;
+      if (board[a] && board[a] === board[b] && board[a] === board[c]) return line;
+    }
+    return null;
+  }
+
+  function highlightWin(line) {
+    const cells = boardEl.querySelectorAll('.cell');
+    line.forEach(i => cells[i].classList.add('winning'));
+  }
+
+  function resetGame() {
+    board = Array(9).fill(null);
+    current = 'X';
+    gameOver = false;
+    statusEl.textContent = "Player X's Turn";
+    statusEl.className = 'status';
+    render();
+  }
+
+  document.getElementById('resetBtn').addEventListener('click', resetGame);
+  document.getElementById('clearScoreBtn').addEventListener('click', () => {
+    scores = { X: 0, O: 0 };
+    scoreXEl.textContent = 0;
+    scoreOEl.textContent = 0;
+    resetGame();
+  });
+
+  render();
+</script>
+</body>
+</html>
